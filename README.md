@@ -41,6 +41,8 @@ A Raspberry Pi kiosk setup that boots straight into **Chromium in kiosk mode**, 
 curl -sSL https://raw.githubusercontent.com/Daniel-Gia/raspberry-pi-chromium-kiosk/main/setup/install.sh | sudo bash
 ```
 
+   To select a release tag, see the [versioned install instructions](docs/getting-started.md#install).
+
 3. Once finished, **reboot** your Pi:
 ```sh
 sudo reboot

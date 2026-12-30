@@ -21,7 +21,7 @@
 8. Click **Create Pull Request**.
 9. In the PR page, set:
     - **Base repository**: `Daniel-Gia/raspberry-pi-chromium-kiosk`
-    - **Base branch**: `dev`
+    - **Base branch**: `main`
     - **Head repository**: your fork
     - **Compare branch**: your `feature/...` / `fix/...` / `docs/...` branch
 

@@ -7,6 +7,16 @@ set -euo pipefail
 REPO_OWNER="Daniel-Gia"
 REPO_NAME="raspberry-pi-chromium-kiosk"
 
+# A release tag also becomes the Docker image tag.
+REQUESTED_TAG=""
+if (( $# > 0 )); then
+    if [[ $# != 2 || $1 != --version || ! ${2:-} =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
+        echo "Usage: install.sh [--version <release-tag>]" >&2
+        exit 2
+    fi
+    REQUESTED_TAG=$2
+fi
+
 # Determine install directory
 if [ -n "${SUDO_USER:-}" ]; then
     USER_HOME=$(getent passwd "$SUDO_USER" | cut -d: -f6)
@@ -26,13 +36,24 @@ echo "== Raspberry Pi Chromium Kiosk =="
 
 echo "Installing dependencies..."
 apt-get update
-apt-get install -y curl tar
+apt-get install -y curl tar jq
 
-# Get the latest release
-echo "Fetching latest release info..."
-LATEST_RELEASE_DATA=$(curl -s "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest")
-DOWNLOAD_URL=$(echo "$LATEST_RELEASE_DATA" | grep '"tarball_url":' | sed -E 's/.*"([^"]+)".*/\1/')
-RELEASE_TAG=$(echo "$LATEST_RELEASE_DATA" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+RELEASES_API="https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases"
+if [[ -n "$REQUESTED_TAG" ]]; then
+    echo "Fetching release $REQUESTED_TAG..."
+    RELEASE_DATA=$(curl -fsSL "$RELEASES_API/tags/$REQUESTED_TAG")
+else
+    echo "Fetching latest release info..."
+    RELEASE_DATA=$(curl -fsSL "$RELEASES_API/latest")
+fi
+
+DOWNLOAD_URL=$(jq -r '.tarball_url // empty' <<< "$RELEASE_DATA")
+RELEASE_TAG=$(jq -r '.tag_name // empty' <<< "$RELEASE_DATA")
+
+if [[ -n "$REQUESTED_TAG" && ( "$RELEASE_TAG" != "$REQUESTED_TAG" || -z "$DOWNLOAD_URL" ) ]]; then
+    echo "Could not resolve release $REQUESTED_TAG." >&2
+    exit 1
+fi
 
 if [ -z "$DOWNLOAD_URL" ]; then
     echo "Warning: Could not find the latest release. Downloading the 'main' branch."
@@ -48,7 +69,7 @@ fi
 mkdir -p "$INSTALL_DIR"
 
 echo "Downloading and extracting..."
-curl -L "$DOWNLOAD_URL" | tar -xz -C "$INSTALL_DIR" --strip-components=1
+curl -fL "$DOWNLOAD_URL" | tar -xz -C "$INSTALL_DIR" --strip-components=1
 
 echo "Configuring Docker image version in env..."
 touch "$INSTALL_DIR/.env"
